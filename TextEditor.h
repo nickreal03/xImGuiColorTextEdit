@@ -194,7 +194,53 @@ public:
 	void SetErrorMarkers(const ErrorMarkers& aMarkers) { mErrorMarkers = aMarkers; }
 	void SetBreakpoints(const Breakpoints& aMarkers) { mBreakpoints = aMarkers; }
 
-	void Render(const char* aTitle, const ImVec2& aSize = ImVec2(), bool aBorder = false);
+	template< typename T_CALLBACK = decltype([](){})> inline
+	void Render(const char* aTitle, const ImVec2& aSize = ImVec2(), bool aBorder = false, T_CALLBACK&& Callback = [](){})
+	{
+		mWithinRender = true;
+		mTextChanged = false;
+		mCursorPositionChanged = false;
+
+		ImGuiWindowFlags flags = ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_AlwaysHorizontalScrollbar | ImGuiWindowFlags_MenuBar | (aBorder ? 0 : ImGuiWindowFlags_NoTitleBar);
+
+		bool use_child = mIgnoreImGuiChild;
+
+		if (!use_child)
+		{
+			if (aSize.x > 0.0f || aSize.y > 0.0f)
+				ImGui::SetNextWindowSize(aSize, ImGuiCond_FirstUseEver);
+			ImGui::Begin(aTitle, nullptr, flags);
+		}
+
+		Callback();
+
+		ImGui::PushStyleColor(use_child ? ImGuiCol_ChildBg : ImGuiCol_WindowBg, ImGui::ColorConvertU32ToFloat4(mPalette[(int)PaletteIndex::Background]));
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
+
+		if (mHandleKeyboardInputs)
+		{
+			HandleKeyboardInputs();
+			ImGui::PushTabStop(true);
+		}
+
+		if (mHandleMouseInputs)
+			HandleMouseInputs();
+
+		ColorizeInternal();
+		Render(); // parameterless drawing function
+
+		if (mHandleKeyboardInputs)
+			ImGui::PopTabStop();
+
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor();
+
+		if (!use_child)
+			ImGui::End();
+
+		mWithinRender = false;
+	}
+
 	void SetText(const std::string& aText);
 	std::string GetText() const;
 
